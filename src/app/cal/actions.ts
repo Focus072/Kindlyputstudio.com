@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { getAdminSession, requireAdmin } from "@/lib/auth";
 import { PLATFORMS } from "@/lib/calendar";
+import { adminNames } from "@/lib/calendar-data";
 import { clientByToken, newShareToken } from "@/lib/client-calendar";
+import { approversFor, recordDecision } from "@/lib/post-approvals";
 import { type IdeaStatus, type Role, isIdeaStatus } from "@/lib/ideas";
 import { clientFingerprint, rateLimit } from "@/lib/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -198,5 +200,39 @@ export async function turnOffShareLink(clientId: string): Promise<Result> {
   const { error } = await supabaseAdmin().from("calendar_clients").update({ share_token: null, share_created_at: null }).eq("id", clientId);
   if (error) return { ok: false, error: "Couldn't turn it off." };
   refresh(data?.share_token ?? undefined);
+  return { ok: true };
+}
+
+/**
+ * A client approves a post (or asks for changes) from their calendar link.
+ * When the client has named approvers (e.g. Marwah for Crema), only those
+ * names count; otherwise the name they type is recorded.
+ */
+export async function decideOnPost(ctx: Ctx, postId: string, input: { name: string; decision: "approved" | "changes"; note?: string }): Promise<Result> {
+  if (!ctx.token) return { ok: false, error: "Open your calendar link to approve." };
+  const w = await who(ctx);
+  if ("error" in w) return { ok: false, error: w.error };
+  if (!UUID.test(postId)) return { ok: false, error: "Post not found." };
+  const { data: post } = await supabaseAdmin().from("calendar_posts").select("id, client_id, status").eq("id", postId).maybeSingle();
+  if (!post || post.client_id !== w.clientId) return { ok: false, error: "Post not found." };
+  if (post.status !== "waiting_approval" && post.status !== "approved") return { ok: false, error: "This post isn't waiting for approval anymore." };
+  const decision = input.decision === "changes" ? "changes" : "approved";
+  const note = clean(input.note, 2000);
+  if (decision === "changes" && !note) return { ok: false, error: "Say what you'd like changed." };
+
+  const [approvers, admins] = await Promise.all([approversFor(w.clientId), adminNames()]);
+  const lowerAdmins = new Set(admins.map((a) => a.toLowerCase()));
+  const clientSide = approvers.filter((a) => !lowerAdmins.has(a.toLowerCase()));
+  const typed = clean(input.name, 60);
+  const name = clientSide.length ? clientSide.find((a) => a.toLowerCase() === typed.toLowerCase()) : typed || w.name;
+  if (!name) return { ok: false, error: clientSide.length ? `Only ${clientSide.join(" or ")} can approve these.` : "Add your name first." };
+
+  const r = await recordDecision(postId, { approver: name, decision, note: note || null, via: "link" });
+  if (!r.ok) return r;
+  if (note) {
+    await supabaseAdmin().from("calendar_comments").insert({ client_id: w.clientId, post_key: postId, body: `${decision === "changes" ? "Changes requested: " : ""}${note}`, author_name: name, author_role: "client" });
+  }
+  refresh(w.token);
+  revalidatePath("/admin/calendar");
   return { ok: true };
 }

@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ChevronLeft, Eye, Link2Off, RefreshCw, Share2 } from "lucide-react";
-import { createShareLink, markIdeaScheduled, turnOffShareLink } from "@/app/cal/actions";
+import { createShareLink, turnOffShareLink } from "@/app/cal/actions";
 import { CopyLink } from "@/components/admin/CopyLink";
-import { Composer, type ComposerMode } from "@/components/admin/calendar/Composer";
-import type { CalChannel, CalClient, CalTag } from "@/lib/calendar";
-import { studioToUtc } from "@/lib/calendar-time";
+import { type EditorSeed, PostEditor } from "@/components/admin/calendar/PostEditor";
+import type { CalClient } from "@/lib/calendar";
 import type { ClientPost, SharedClient } from "@/lib/client-calendar";
 import type { CalComment, Idea } from "@/lib/ideas";
 import { ClientPlan, type PlanTab } from "./ClientPlan";
@@ -20,8 +19,7 @@ function ago(iso: string) {
 export function AdminClientPlan({
   clients,
   client,
-  channels,
-  tags,
+  calClients,
   posts,
   ideas,
   postComments,
@@ -34,8 +32,7 @@ export function AdminClientPlan({
 }: {
   clients: SharedClient[];
   client: SharedClient;
-  channels: CalChannel[];
-  tags: CalTag[];
+  calClients: CalClient[];
   posts: ClientPost[];
   ideas: Idea[];
   postComments: CalComment[];
@@ -47,11 +44,10 @@ export function AdminClientPlan({
   ideasReady: boolean;
 }) {
   const router = useRouter();
-  const [composer, setComposer] = useState<{ mode: ComposerMode; idea: Idea } | null>(null);
+  const [seed, setSeed] = useState<EditorSeed | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const path = client.shareToken ? `/cal/${client.shareToken}` : null;
-  const hasAccounts = channels.some((c) => c.clientId === client.id);
 
   // Keep the chosen client's chip in view on phones.
   useEffect(() => {
@@ -77,8 +73,16 @@ export function AdminClientPlan({
   }
 
   function schedule(idea: Idea) {
-    const text = [idea.title, idea.body].filter(Boolean).join("\n\n");
-    setComposer({ idea, mode: { kind: "new", clientId: client.id, text, date: idea.targetDate && idea.targetDate >= today ? idea.targetDate : today } });
+    setSeed({
+      clientId: client.id,
+      caption: idea.body || idea.title,
+      notes: idea.body ? `From the idea: ${idea.title}` : "",
+      mediaLink: idea.link ?? "",
+      platforms: idea.platform ? [idea.platform] : undefined,
+      date: idea.targetDate && idea.targetDate >= today ? idea.targetDate : today,
+      ideaId: idea.id,
+      status: "draft",
+    });
   }
 
   return (
@@ -121,7 +125,7 @@ export function AdminClientPlan({
             <h2 className="font-display text-2xl uppercase leading-none text-ink">Share with {client.name}</h2>
             <p className="mt-1 text-sm text-slate-500">
               {path
-                ? `${client.name} can open their calendar and ideas board with this link. No account needed. Drafts, internal notes and failed posts stay hidden.`
+                ? `${client.name} can open their calendar and ideas board with this link. No account needed. They see posts waiting for approval, approved and posted. Ideas, drafts and internal notes stay hidden.`
                 : `Make a private link so ${client.name} can see what's scheduled and add ideas. No account needed.`}
             </p>
             {path && (
@@ -129,7 +133,6 @@ export function AdminClientPlan({
                 Link made {client.shareCreatedAt ? ago(client.shareCreatedAt) : "earlier"} · {client.shareViewedAt ? `last opened ${ago(client.shareViewedAt)}` : "not opened yet"}
               </p>
             )}
-            {!hasAccounts && <p className="mt-1.5 text-xs text-amber-800">No Buffer accounts belong to {client.name} yet, so only hand-added plans show. Assign accounts in calendar settings.</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {path ? (
@@ -175,22 +178,7 @@ export function AdminClientPlan({
         />
       </div>
 
-      {composer && (
-        <Composer
-          mode={composer.mode}
-          clients={clients.map(({ id, name, color }) => ({ id, name, color }) as CalClient)}
-          channels={channels}
-          tags={tags}
-          today={today}
-          onClose={() => setComposer(null)}
-          onPublished={({ date, time, when }) => {
-            // Drafts stay ideas. Queued posts get their slot from Buffer, so no date is recorded.
-            if (when === "draft") return;
-            const at = when === "schedule" ? studioToUtc(date, time).toISOString() : when === "now" ? new Date().toISOString() : null;
-            void markIdeaScheduled(client.id, composer.idea.id, at, when === "now" ? "done" : "scheduled");
-          }}
-        />
-      )}
+      {seed && <PostEditor post={null} seed={seed} clients={calClients} onClose={() => setSeed(null)} />}
     </main>
   );
 }

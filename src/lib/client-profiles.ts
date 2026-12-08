@@ -83,15 +83,3 @@ export async function loginsForRooms(roomIds: string[]) {
   return [...seen.values()];
 }
 
-/** Buffer channels (social accounts) assigned to each client. */
-export async function channelsByClient() {
-  const { data } = await supabaseAdmin().from("buffer_channels").select("id, name, service, avatar, client_id, removed_at");
-  const map = new Map<string, { id: string; name: string; service: string; avatar: string | null }[]>();
-  for (const c of data ?? []) {
-    if (!c.client_id || c.removed_at) continue;
-    const list = map.get(c.client_id as string) ?? [];
-    list.push({ id: c.id as string, name: c.name as string, service: c.service as string, avatar: (c.avatar as string) ?? null });
-    map.set(c.client_id as string, list);
-  }
-  return map;
-}
