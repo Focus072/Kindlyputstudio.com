@@ -223,9 +223,13 @@ export async function decideOnPost(ctx: Ctx, postId: string, input: { name: stri
   const [approvers, admins] = await Promise.all([approversFor(w.clientId), adminNames()]);
   const lowerAdmins = new Set(admins.map((a) => a.toLowerCase()));
   const clientSide = approvers.filter((a) => !lowerAdmins.has(a.toLowerCase()));
+  // Approvers are set but all of them are studio: nobody approves from the link.
+  if (approvers.length && !clientSide.length) return { ok: false, error: "The studio approves these posts. Leave a comment instead." };
   const typed = clean(input.name, 60);
-  const name = clientSide.length ? clientSide.find((a) => a.toLowerCase() === typed.toLowerCase()) : typed || w.name;
-  if (!name) return { ok: false, error: clientSide.length ? `Only ${clientSide.join(" or ")} can approve these.` : "Add your name first." };
+  const fallback = typed || w.name;
+  // Without named approvers, a typed name can never stand in for a studio admin.
+  const name = clientSide.length ? clientSide.find((a) => a.toLowerCase() === typed.toLowerCase()) : lowerAdmins.has(fallback.toLowerCase()) ? undefined : fallback;
+  if (!name) return { ok: false, error: clientSide.length ? `Only ${clientSide.join(" or ")} can approve these.` : "Add your own name first." };
 
   const r = await recordDecision(postId, { approver: name, decision, note: note || null, via: "link" });
   if (!r.ok) return r;

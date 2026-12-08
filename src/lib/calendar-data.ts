@@ -90,6 +90,21 @@ export async function loadRange(start: Date, end: Date, clientId?: string): Prom
   return { posts: rows.map((r) => toPost(r, approvals.get(r.id) ?? [])), ok: true };
 }
 
+/** Posts dated before `before` that never went out (draft, waiting approval or approved). */
+export async function loadOutstanding(before: Date): Promise<CalPost[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("calendar_posts")
+    .select(POST_COLUMNS)
+    .lt("scheduled_at", before.toISOString())
+    .in("status", ["draft", "waiting_approval", "approved"])
+    .order("scheduled_at")
+    .limit(500);
+  if (error) return [];
+  const rows = (data ?? []) as PostRow[];
+  const approvals = await approvalsFor(rows.map((r) => r.id));
+  return rows.map((r) => toPost(r, approvals.get(r.id) ?? []));
+}
+
 export async function loadPost(id: string): Promise<CalPost | null> {
   const { data } = await supabaseAdmin().from("calendar_posts").select(POST_COLUMNS).eq("id", id).maybeSingle();
   if (!data) return null;
