@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   FolderOpen,
@@ -22,7 +21,6 @@ import { NotesLog } from "@/components/admin/clients/NotesLog";
 import { requireAdmin } from "@/lib/auth";
 import { loadRange } from "@/lib/calendar-data";
 import {
-  channelsByClient,
   getClientProfile,
   listClientNotes,
   loginsForRooms,
@@ -81,18 +79,16 @@ export default async function ClientProfilePage({ params }: PageProps<"/admin/cl
   }
 
   const now = new Date().getTime();
-  const [allRooms, channels, notes, ready, upcoming] = await Promise.all([
+  const [allRooms, notes, ready, upcoming] = await Promise.all([
     listRoomsWithStats(),
-    channelsByClient(),
     listClientNotes(id),
     profilesReady(),
     loadRange(new Date(now - DAY), new Date(now + 21 * DAY))
-      .then((r) => r.posts.filter((p) => p.clientId === id && p.status !== "posted").slice(0, 5))
+      .then((r) => r.posts.filter((p) => p.clientId === id && p.status !== "posted" && p.status !== "skipped").slice(0, 5))
       .catch(() => []),
   ]);
   const rooms = allRooms.filter((r) => sameName(r.client_name, client.name));
   const logins = await loginsForRooms(rooms.map((r) => r.id));
-  const accounts = channels.get(id) ?? [];
   const status = STATUSES.find((s) => s.id === client.status) ?? STATUSES[0];
 
   const dates = [
@@ -231,7 +227,7 @@ export default async function ClientProfilePage({ params }: PageProps<"/admin/cl
                         <p className="truncate text-[15px] text-ink sm:text-sm">{p.caption || <span className="text-slate-400">No caption</span>}</p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
                           <PlatformIcon service={p.platform} className="size-3" />
-                          {p.channelName ?? p.platform} ·{" "}
+                          {p.platforms.map((x) => (x === "googlebusiness" ? "Google" : x[0].toUpperCase() + x.slice(1))).join(" + ")} ·{" "}
                           {at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })}
                         </p>
                       </div>
@@ -298,7 +294,7 @@ export default async function ClientProfilePage({ params }: PageProps<"/admin/cl
           </Card>
 
           <Card title="Social">
-            {socials.length === 0 && accounts.length === 0 ? (
+            {socials.length === 0 ? (
               <p className={empty}>No handles yet.</p>
             ) : (
               <div className={group}>
@@ -309,14 +305,6 @@ export default async function ClientProfilePage({ params }: PageProps<"/admin/cl
                     <span className="text-xs text-slate-400">{s.label}</span>
                   </a>
                 ))}
-                {accounts.length > 0 && (
-                  <div className="flex items-center gap-2 px-4 py-3 text-xs text-slate-500">
-                    <CalendarDays className="size-4 shrink-0 text-slate-400" />
-                    <span className="min-w-0 flex-1">
-                      {accounts.length} Buffer {accounts.length === 1 ? "account" : "accounts"}: {accounts.map((a) => a.name).join(", ")}
-                    </span>
-                  </div>
-                )}
               </div>
             )}
           </Card>

@@ -1,68 +1,66 @@
 // Shared calendar types and labels (safe for client components).
 
-export type CalClient = { id: string; name: string; color: string };
+export type CalClient = { id: string; name: string; color: string; approvers?: string[] };
 
-export type CalStatus = "idea" | "draft" | "scheduled" | "posted" | "error";
+export type CalStatus = "idea" | "draft" | "waiting_approval" | "approved" | "posted" | "skipped";
 
-export type CalTag = { id: string; name: string; color: string };
+export const STATUSES: CalStatus[] = ["idea", "draft", "waiting_approval", "approved", "posted", "skipped"];
 
-/** Network options a Buffer post carries, as far as the calendar reads them back. */
-export type CalPostMeta = {
-  type?: string | null;
-  firstComment?: string | null;
-  shareToFeed?: boolean | null;
-  link?: string | null;
-  title?: string | null;
-  privacy?: string | null;
-  button?: string | null;
-  boardName?: string | null;
+export function isStatus(v: unknown): v is CalStatus {
+  return typeof v === "string" && (STATUSES as string[]).includes(v);
+}
+
+/** The networks we post to by hand. */
+export const POST_PLATFORMS = ["instagram", "facebook", "tiktok", "googlebusiness"] as const;
+export type PostPlatform = (typeof POST_PLATFORMS)[number];
+
+export function isPostPlatform(v: unknown): v is PostPlatform {
+  return typeof v === "string" && (POST_PLATFORMS as readonly string[]).includes(v);
+}
+
+export type CalMedia = { url: string; name?: string | null; isVideo: boolean; thumb?: string | null };
+
+export type CalApproval = {
+  id: string;
+  approver: string;
+  decision: "approved" | "changes";
+  note: string | null;
+  via: "admin" | "link";
+  at: string;
 };
 
 export type CalPost = {
   id: string;
-  source: "buffer" | "manual";
   clientId: string | null;
   at: string;
+  platforms: PostPlatform[];
+  /** First platform, for single-icon spots. */
   platform: string;
   caption: string;
   status: CalStatus;
   notes: string | null;
+  media: CalMedia[];
+  mediaLink: string | null;
+  /** First image (or video) for small previews. */
   thumb: string | null;
   isVideo: boolean;
-  channelName: string | null;
-  channelAvatar?: string | null;
-  link: string | null;
-  /** Buffer only: the post's own id and channel, for editing. */
-  bufferId: string | null;
-  channelId: string | null;
-  media: CalMedia[];
-  /** Buffer only sent a phone reminder, so "sent" doesn't prove it went live. */
-  reminder?: boolean;
-  /** Why Buffer couldn't publish it. */
-  errorMessage?: string | null;
-  tags?: CalTag[];
-  author?: string | null;
-  meta?: CalPostMeta;
+  postedLinks: Partial<Record<PostPlatform, string>>;
+  postedAt: string | null;
+  approvals: CalApproval[];
 };
 
-export type CalMedia = { url: string; thumb: string | null; isVideo: boolean; alt?: string | null };
+/** Latest decision per approver, oldest first. */
+export function latestDecisions(post: Pick<CalPost, "approvals">): Map<string, CalApproval> {
+  const m = new Map<string, CalApproval>();
+  for (const a of [...post.approvals].sort((x, y) => x.at.localeCompare(y.at))) m.set(a.approver.toLowerCase(), a);
+  return m;
+}
 
-export type CalSlot = { day: string; times: string[]; paused?: boolean };
-
-/** A Buffer channel as the calendar and composer see it. */
-export type CalChannel = {
-  id: string;
-  name: string;
-  service: string;
-  avatar: string | null;
-  clientId: string | null;
-  /** Buffer lost access; posts there won't go out until it's reconnected in Buffer. */
-  needsReconnect?: boolean;
-  paused?: boolean;
-  link?: string | null;
-  schedule?: CalSlot[] | null;
-  boards?: { id: string; name: string }[] | null;
-};
+/** Approvers who still need to say yes. */
+export function missingApprovals(post: Pick<CalPost, "approvals">, approvers: string[]): string[] {
+  const latest = latestDecisions(post);
+  return approvers.filter((name) => latest.get(name.toLowerCase())?.decision !== "approved");
+}
 
 /** Caption limits per network (characters). */
 export const CAPTION_LIMIT: Record<string, number> = {
@@ -105,9 +103,29 @@ export function platformInfo(id: string) {
 export const STATUS_LABEL: Record<CalStatus, string> = {
   idea: "Idea",
   draft: "Draft",
-  scheduled: "Scheduled",
+  waiting_approval: "Waiting approval",
+  approved: "Approved",
   posted: "Posted",
-  error: "Failed",
+  skipped: "Skipped",
+};
+
+/** Muted status colors (brand kit tones only). */
+export const STATUS_TONE: Record<CalStatus, string> = {
+  idea: "border border-dashed border-slate-300 text-slate-500",
+  draft: "border border-dashed border-slate-400 text-slate-600",
+  waiting_approval: "bg-ochre-soft text-ochre",
+  approved: "bg-steel/60 text-ink",
+  posted: "bg-sage-soft text-sage",
+  skipped: "bg-slate-100 text-slate-400 line-through",
+};
+
+export const STATUS_DOT: Record<CalStatus, string> = {
+  idea: "border border-slate-400",
+  draft: "border border-slate-500",
+  waiting_approval: "bg-[#b8913f]",
+  approved: "bg-slate-brand",
+  posted: "bg-[#6f9a7b]",
+  skipped: "bg-slate-300",
 };
 
 /** Instagram/Facebook post types in plain words. */
@@ -145,8 +163,7 @@ export function isHexColor(v: string) {
   return /^#[0-9a-fA-F]{6}$/.test(v);
 }
 
-/** Posts that can still be moved or edited: not published yet. */
+/** Posts that can still be moved by drag and drop. */
 export function isEditable(p: CalPost) {
-  if (p.source === "manual") return p.status !== "posted";
-  return !!p.bufferId && (p.status === "scheduled" || p.status === "draft" || p.status === "error");
+  return p.status !== "posted" && p.status !== "skipped";
 }

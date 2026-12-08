@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, MessageCircle, Play } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FolderOpen, MessageCircle, Play } from "lucide-react";
 import type { Ctx } from "@/app/cal/actions";
-import { ChannelAvatar, PlatformIcon } from "@/components/admin/calendar/PlatformIcon";
+import { PlatformIcon } from "@/components/admin/calendar/PlatformIcon";
+import { ApprovalBox } from "./ApprovalBox";
 import { TYPE_LABEL, platformInfo } from "@/lib/calendar";
 import { STUDIO_TZ_LABEL, dayKey, dayLabel, monthGrid, monthLabel, relativeLabel, timeLabel } from "@/lib/calendar-time";
 import type { ClientPost } from "@/lib/client-calendar";
@@ -13,13 +14,19 @@ import { Comments } from "./Comments";
 import { Sheet } from "./Sheet";
 
 const STATUS_STYLE: Record<ClientPost["status"], { label: string; cls: string }> = {
-  scheduled: { label: "Scheduled", cls: "bg-[#e3e8ea] text-slate-brand" },
+  waiting_approval: { label: "Needs approval", cls: "bg-ochre-soft text-ochre" },
+  approved: { label: "Scheduled", cls: "bg-[#e3e8ea] text-slate-brand" },
   posted: { label: "Posted", cls: "bg-[#e6ece4] text-[#4d6b51]" },
 };
 
+function netLabel(id: string) {
+  return id === "googlebusiness" ? "Google" : platformInfo(id).label;
+}
+
 function typeLabel(p: ClientPost) {
   const t = p.type && p.type !== "post" ? TYPE_LABEL[p.type] : null;
-  return `${platformInfo(p.platform).label}${t ? ` ${t}` : ""}`;
+  const nets = p.platforms.length ? p.platforms.map(netLabel).join(" + ") : platformInfo(p.platform).label;
+  return `${nets}${t ? ` ${t}` : ""}`;
 }
 
 function Thumb({ post, className }: { post: ClientPost; className: string }) {
@@ -89,11 +96,12 @@ export function PostsCalendar({
 
   const inMonth = posts.filter((p) => dayKey(p.at).startsWith(month));
   const days = [...new Set(inMonth.map((p) => dayKey(p.at)))].sort();
-  const next = posts.filter((p) => p.status === "scheduled" && Date.parse(p.at) > now).sort((a, b) => a.at.localeCompare(b.at))[0];
+  const next = posts.filter((p) => p.status !== "posted" && Date.parse(p.at) > now).sort((a, b) => a.at.localeCompare(b.at))[0];
   const [y, m] = month.split("-").map(Number);
   const prev = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, "0")}`;
   const nextMonth = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
-  const scheduled = inMonth.filter((p) => p.status === "scheduled").length;
+  const scheduled = inMonth.filter((p) => p.status !== "posted").length;
+  const waiting = posts.filter((p) => p.status === "waiting_approval").sort((a, b) => a.at.localeCompare(b.at));
   const posted = inMonth.filter((p) => p.status === "posted").length;
 
   function jump(day: string) {
@@ -117,6 +125,20 @@ export function PostsCalendar({
           <ChevronRight className="size-5" />
         </Link>
       </div>
+
+      {waiting.length > 0 && (
+        <button
+          onClick={() => setOpen(waiting[0])}
+          className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-ochre-soft px-4 py-3 text-left ring-1 ring-[#e4d6b0]"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white font-display text-xl text-ochre">{waiting.length}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-ink">{waiting.length === 1 ? "1 post needs" : `${waiting.length} posts need`} {role === "client" ? "your" : "the client's"} OK</span>
+            <span className="block truncate text-xs text-ochre">Tap to review{role === "client" ? ", then approve or ask for changes" : ""}</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-ochre" />
+        </button>
+      )}
 
       {/* Phone: one summary card and a swipeable strip of days */}
       <div className="mt-3 sm:hidden">
@@ -255,11 +277,15 @@ export function PostsCalendar({
       </div>
 
       {open && (
-        <Sheet title={typeLabel(open)} onClose={() => setOpen(null)}>
+        <Sheet title={open.status === "waiting_approval" ? "Review post" : "Post"} onClose={() => setOpen(null)}>
           <div className="flex items-center gap-2.5">
-            <ChannelAvatar avatar={open.channelAvatar} service={open.platform} name={open.channelName} size="size-10" badge="size-4" />
+            <span className="flex shrink-0 -space-x-1.5">
+              {(open.platforms.length ? open.platforms : [open.platform]).map((p) => (
+                <PlatformIcon key={p} service={p} badge className="size-8" />
+              ))}
+            </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-bold text-ink">{open.channelName ?? platformInfo(open.platform).label}</span>
+              <span className="block truncate text-sm font-bold text-ink">{typeLabel(open)}</span>
               <span className="block text-xs text-slate-500">
                 {dayLabel(dayKey(open.at), { weekday: "short", month: "short", day: "numeric" })} · {timeLabel(open.at)}
               </span>
@@ -268,10 +294,22 @@ export function PostsCalendar({
           </div>
           {open.media.length > 0 && <MediaCarousel media={open.media} />}
           {open.caption && <p className="mt-4 whitespace-pre-wrap break-words text-sm text-slate-700">{open.caption}</p>}
-          {open.link && (
-            <a href={open.link} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink hover:text-ink">
-              <ExternalLink className="size-3.5" /> View on {platformInfo(open.platform).label}
+          {open.mediaLink && (
+            <a href={open.mediaLink} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink hover:text-ink">
+              <FolderOpen className="size-3.5" /> Open the photos and videos
             </a>
+          )}
+          {open.links.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {open.links.map((l) => (
+                <a key={l.platform} href={l.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink hover:text-ink">
+                  <ExternalLink className="size-3.5" /> View on {netLabel(l.platform)}
+                </a>
+              ))}
+            </div>
+          )}
+          {(open.status === "waiting_approval" || open.approval.decisions.length > 0) && open.status !== "posted" && (
+            <ApprovalBox key={open.id} ctx={ctx} role={role} post={open} onDone={() => setOpen(null)} />
           )}
           <Comments ctx={ctx} role={role} target={{ postKey: open.id }} comments={comments.filter((c) => c.postKey === open.id)} studioName={studioName} />
         </Sheet>

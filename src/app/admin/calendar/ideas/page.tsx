@@ -3,8 +3,7 @@ import Link from "next/link";
 import { AdminClientPlan } from "@/components/client-calendar/AdminClientPlan";
 import { requireAdmin } from "@/lib/auth";
 import { dayKey, gridRange, isMonthKey } from "@/lib/calendar-time";
-import { loadComposerChannels } from "@/lib/calendar-data";
-import { loadBufferMeta } from "@/lib/calendar-sync";
+import { loadClients } from "@/lib/calendar-data";
 import { loadClientPosts, loadIdeas, loadSharedClients } from "@/lib/client-calendar";
 import { getStudioSettings } from "@/lib/settings";
 
@@ -22,8 +21,8 @@ export default async function ClientPlansPage({ searchParams }: PageProps<"/admi
         <h1 className="font-display text-[2.375rem] uppercase leading-none text-ink sm:text-5xl">Client plans</h1>
         <p className="mt-4 text-sm text-slate-500">
           Add a client in{" "}
-          <Link href="/admin/calendar/settings" className="font-semibold text-ink underline underline-offset-2">
-            calendar settings
+          <Link href="/admin/clients/new" className="font-semibold text-ink underline underline-offset-2">
+            Clients
           </Link>{" "}
           first. Then you can share their calendar and ideas board here.
         </p>
@@ -34,20 +33,18 @@ export default async function ClientPlansPage({ searchParams }: PageProps<"/admi
   const today = dayKey(new Date());
   const month = isMonthKey(sp.m) ? sp.m : today.slice(0, 7);
   const range = gridRange(month);
-  const [studio, postsData, ideasData, channels, meta] = await Promise.all([
+  const [studio, postsData, ideasData, cal] = await Promise.all([
     getStudioSettings(),
     loadClientPosts(client.id, range.start, range.end),
     loadIdeas(client.id),
-    loadComposerChannels(),
-    loadBufferMeta(),
+    loadClients(),
   ]);
 
   return (
     <AdminClientPlan
       clients={clients}
       client={client}
-      channels={channels}
-      tags={meta.tags}
+      calClients={cal.clients}
       posts={postsData.posts}
       ideas={ideasData.ideas}
       postComments={ideasData.postComments}

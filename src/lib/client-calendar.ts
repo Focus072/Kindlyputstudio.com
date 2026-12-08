@@ -1,24 +1,31 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import type { CalClient, CalMedia, CalPost } from "@/lib/calendar";
-import { loadRange } from "@/lib/calendar-data";
+import { type CalClient, type CalMedia, type CalPost, latestDecisions } from "@/lib/calendar";
+import { adminNames, loadRange } from "@/lib/calendar-data";
+import { approversFor } from "@/lib/post-approvals";
 import type { CalComment, Idea, IdeaStatus, Role } from "@/lib/ideas";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-/** What a client may see of a post: no internal notes, tags, authors or errors. */
+/** What a client may see of a post: no internal notes. */
 export type ClientPost = {
   id: string;
   at: string;
   platform: string;
+  platforms: string[];
   caption: string;
-  status: "scheduled" | "posted";
+  status: "waiting_approval" | "approved" | "posted";
   thumb: string | null;
   isVideo: boolean;
-  media: CalMedia[];
+  media: (CalMedia & { alt?: string | null })[];
   channelName: string | null;
   channelAvatar: string | null;
   link: string | null;
+  links: { platform: string; url: string }[];
+  /** Drive/Dropbox folder with the media, shown while the post is under review. */
+  mediaLink: string | null;
   type: string | null;
+  /** Client-side approvers and what each said last. */
+  approval: { needed: string[]; decisions: { name: string; decision: "approved" | "changes"; note: string | null }[] };
 };
 
 export type SharedClient = CalClient & { shareToken: string | null; shareCreatedAt: string | null; shareViewedAt: string | null };
@@ -58,31 +65,39 @@ export async function loadSharedClients(): Promise<SharedClient[]> {
   }));
 }
 
-export function toClientPost(p: CalPost): ClientPost | null {
-  if (p.status !== "scheduled" && p.status !== "posted") return null;
+export function toClientPost(p: CalPost, clientApprovers: string[] = []): ClientPost | null {
+  if (p.status !== "waiting_approval" && p.status !== "approved" && p.status !== "posted") return null;
+  const links = Object.entries(p.postedLinks).map(([platform, url]) => ({ platform, url: url as string }));
+  const latest = latestDecisions(p);
   return {
     id: p.id,
     at: p.at,
     platform: p.platform,
+    platforms: p.platforms,
     caption: p.caption,
     status: p.status,
     thumb: p.thumb,
     isVideo: p.isVideo,
     media: p.media,
-    channelName: p.channelName,
-    channelAvatar: p.channelAvatar ?? null,
-    link: p.status === "posted" && !p.reminder ? p.link : null,
-    type: p.meta?.type ?? (p.media.length > 1 ? "carousel" : null),
+    channelName: null,
+    channelAvatar: null,
+    link: p.status === "posted" ? (links[0]?.url ?? null) : null,
+    links: p.status === "posted" ? links : [],
+    mediaLink: p.status === "posted" ? null : p.mediaLink,
+    type: p.media.length > 1 ? "carousel" : null,
+    approval: {
+      needed: clientApprovers,
+      decisions: [...latest.values()].map((d) => ({ name: d.approver, decision: d.decision, note: d.note })),
+    },
   };
 }
 
-/** One client's scheduled and published posts in a range (Buffer plus hand-added plans). */
+/** One client's posts in a range that they may see (waiting approval, approved, posted). */
 export async function loadClientPosts(clientId: string, start: Date, end: Date): Promise<{ posts: ClientPost[]; ok: boolean }> {
-  const { posts, buffer } = await loadRange(start, end);
-  return {
-    posts: posts.filter((p) => p.clientId === clientId).flatMap((p) => toClientPost(p) ?? []),
-    ok: buffer.state !== "error",
-  };
+  const [{ posts, ok }, approvers, admins] = await Promise.all([loadRange(start, end, clientId), approversFor(clientId), adminNames()]);
+  const lowerAdmins = new Set(admins.map((a) => a.toLowerCase()));
+  const clientSide = approvers.filter((a) => !lowerAdmins.has(a.toLowerCase()));
+  return { posts: posts.flatMap((p) => toClientPost(p, clientSide) ?? []), ok };
 }
 
 type CommentRow = {
