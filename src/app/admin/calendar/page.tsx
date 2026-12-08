@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { ContentCalendar, type CalView } from "@/components/admin/calendar/ContentCalendar";
 import { getAdminSession, requireAdmin } from "@/lib/auth";
 import type { CalPost } from "@/lib/calendar";
-import { adminNames, loadClients, loadRange } from "@/lib/calendar-data";
+import { adminNames, loadClients, loadOutstanding, loadRange } from "@/lib/calendar-data";
 import { addDays, dayKey, daysRange, gridRange, isDayKey, isMonthKey, weekDays } from "@/lib/calendar-time";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -26,15 +26,17 @@ export default async function CalendarPage({ searchParams }: PageProps<"/admin/c
   const now = daysRange(addDays(today, -14), addDays(today, 7));
 
   const session = await getAdminSession();
-  const [{ clients, ready }, mainData, nowData, admins, meRow] = await Promise.all([
+  const [{ clients, ready }, mainData, nowData, admins, meRow, older] = await Promise.all([
     loadClients(),
     loadRange(main.start, main.end),
     loadRange(now.start, now.end),
     adminNames(),
     session ? supabaseAdmin().from("admin_users").select("display_name").eq("id", session.userId).maybeSingle() : null,
+    // Overdue posts older than the summary window still belong in Post today.
+    loadOutstanding(now.start),
   ]);
   const merged = new Map<string, CalPost>();
-  for (const p of [...mainData.posts, ...nowData.posts]) merged.set(p.id, p);
+  for (const p of [...older, ...mainData.posts, ...nowData.posts]) merged.set(p.id, p);
   const posts = [...merged.values()].sort((a, b) => a.at.localeCompare(b.at));
 
   return (

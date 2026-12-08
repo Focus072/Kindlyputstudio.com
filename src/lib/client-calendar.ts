@@ -21,6 +21,8 @@ export type ClientPost = {
   channelAvatar: string | null;
   link: string | null;
   links: { platform: string; url: string }[];
+  /** Drive/Dropbox folder with the media, shown while the post is under review. */
+  mediaLink: string | null;
   type: string | null;
   /** Client-side approvers and what each said last. */
   approval: { needed: string[]; decisions: { name: string; decision: "approved" | "changes"; note: string | null }[] };
@@ -81,6 +83,7 @@ export function toClientPost(p: CalPost, clientApprovers: string[] = []): Client
     channelAvatar: null,
     link: p.status === "posted" ? (links[0]?.url ?? null) : null,
     links: p.status === "posted" ? links : [],
+    mediaLink: p.status === "posted" ? null : p.mediaLink,
     type: p.media.length > 1 ? "carousel" : null,
     approval: {
       needed: clientApprovers,

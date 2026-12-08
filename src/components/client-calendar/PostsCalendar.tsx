@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, MessageCircle, Play } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FolderOpen, MessageCircle, Play } from "lucide-react";
 import type { Ctx } from "@/app/cal/actions";
 import { PlatformIcon } from "@/components/admin/calendar/PlatformIcon";
 import { ApprovalBox } from "./ApprovalBox";
@@ -294,6 +294,11 @@ export function PostsCalendar({
           </div>
           {open.media.length > 0 && <MediaCarousel media={open.media} />}
           {open.caption && <p className="mt-4 whitespace-pre-wrap break-words text-sm text-slate-700">{open.caption}</p>}
+          {open.mediaLink && (
+            <a href={open.mediaLink} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink hover:text-ink">
+              <FolderOpen className="size-3.5" /> Open the photos and videos
+            </a>
+          )}
           {open.links.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {open.links.map((l) => (

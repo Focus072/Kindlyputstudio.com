@@ -74,23 +74,25 @@ export function PostEditor({
     setError(null);
     const list = [...files].filter((f) => /^(image|video)\//.test(f.type));
     if (list.length < files.length) setError("Only photos and videos can be added.");
-    await Promise.all(
+    // Upload side by side, but keep the files in the order they were picked.
+    const results = await Promise.all(
       list.map(async (f) => {
         const id = Math.random().toString(36).slice(2);
         const isVideo = f.type.startsWith("video/");
         const preview = isVideo ? null : URL.createObjectURL(f);
         setUploads((u) => [...u, { id, name: f.name, progress: 0, isVideo, preview }]);
         try {
-          const m = await uploadPostMedia(f, (p) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, progress: p } : x))));
-          setMedia((cur) => [...cur, m]);
+          return await uploadPostMedia(f, (p) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, progress: p } : x))));
         } catch (e) {
           setError(e instanceof Error ? e.message : "Upload failed. Try again.");
+          return null;
         } finally {
           setUploads((u) => u.filter((x) => x.id !== id));
           if (preview) URL.revokeObjectURL(preview);
         }
       }),
     );
+    setMedia((cur) => [...cur, ...results.filter((m): m is CalMedia => !!m)]);
   }
 
   function save() {
