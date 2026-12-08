@@ -3,16 +3,15 @@ import { Plus } from "lucide-react";
 import { ClientDirectory, type DirectoryClient } from "@/components/admin/clients/ClientDirectory";
 import { ClientsTabs } from "@/components/admin/clients/ClientsTabs";
 import { requireAdmin } from "@/lib/auth";
-import { channelsByClient, listClientProfiles, sameName } from "@/lib/client-profiles";
+import { listClientProfiles, sameName } from "@/lib/client-profiles";
 import { nextOccurrence } from "@/lib/client-profile-types";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export default async function ClientsPage() {
   await requireAdmin();
   const db = supabaseAdmin();
-  const [profiles, channels, { data: rooms }, { count: logins }] = await Promise.all([
+  const [profiles, { data: rooms }, { count: logins }] = await Promise.all([
     listClientProfiles(),
-    channelsByClient(),
     db.from("rooms").select("client_name, status"),
     db.from("clients").select("id", { count: "exact", head: true }),
   ]);
@@ -39,7 +38,9 @@ export default async function ClientsPage() {
       rate: p.monthly_rate,
       rooms: mine.length,
       liveRooms: mine.filter((r) => r.status === "live").length,
-      accounts: (channels.get(p.id) ?? []).map((c) => c.service),
+      accounts: Object.entries(p.socials ?? {})
+        .filter(([, v]) => !!v)
+        .map(([k]) => (k === "google" ? "googlebusiness" : k)),
       next: upcoming ? { label: upcoming.label, at: upcoming.at.toISOString() } : null,
     };
   });

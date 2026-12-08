@@ -72,7 +72,7 @@ export function IdeasBoard({
         <p className="max-w-xl text-[15px] leading-relaxed text-slate-500 sm:text-sm">
           {role === "client"
             ? `A shared space for post ideas. Add anything you'd like to see, and ${studioName} will plan it, make it and put it on the calendar.`
-            : "Ideas from you and the client. Move them along as they get made, then schedule them straight into Buffer."}
+            : "Ideas from you and the client. Move them along as they get made, then turn them into a post on the calendar."}
         </p>
         <button
           onClick={() => setOpen("new")}

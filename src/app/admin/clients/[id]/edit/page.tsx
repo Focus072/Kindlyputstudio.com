@@ -30,7 +30,7 @@ export default async function EditClientPage({ params }: PageProps<"/admin/clien
       <form action={deleteClientProfile} className="mt-6 flex justify-center sm:justify-end">
         <input type="hidden" name="id" value={client.id} />
         <ConfirmButton
-          message={`Delete ${client.name}? Their profile, notes and calendar color go away. Rooms and Buffer posts stay.`}
+          message={`Delete ${client.name}? Their profile, notes and calendar color go away. Rooms stay.`}
           className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-clay hover:bg-clay-soft"
         >
           <Trash2 className="size-4" /> Delete client
