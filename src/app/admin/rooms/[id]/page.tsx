@@ -36,7 +36,7 @@ export default async function AdminRoomPage({ params }: PageProps<"/admin/rooms/
   return (
     <main className="space-y-9">
       <div>
-        <Link href="/admin" className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-slate-500 hover:text-ink max-sm:-my-2.5 max-sm:py-2.5">
+        <Link href="/admin/rooms" className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-slate-500 hover:text-ink max-sm:-my-2.5 max-sm:py-2.5">
           <ChevronLeft className="size-4" /> All rooms
         </Link>
         <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

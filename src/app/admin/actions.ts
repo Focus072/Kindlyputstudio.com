@@ -100,7 +100,7 @@ export async function createRoom(_prev: FormState, formData: FormData): Promise<
     if (error.code === "23505") return { error: "Link clash, please press Create again." };
     return { error: error.message };
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin/rooms");
   redirect(`/admin/rooms/${data!.id}`);
 }
 
@@ -136,7 +136,7 @@ export async function updateRoom(roomId: string, _prev: FormState, formData: For
   }
   if (error) return { error: error.message };
   revalidatePath(`/admin/rooms/${roomId}`);
-  revalidatePath("/admin");
+  revalidatePath("/admin/rooms");
   revalidatePath("/");
   if (skippedReviewBy) {
     return { ok: true, warning: "Saved, but the review-by date needs a quick database update before it sticks." };
@@ -164,8 +164,8 @@ export async function deleteRoom(roomId: string) {
   await requireAdmin();
   await removeRoomStorage(roomId);
   await supabaseAdmin().from("rooms").delete().eq("id", roomId);
-  revalidatePath("/admin");
-  redirect("/admin");
+  revalidatePath("/admin/rooms");
+  redirect("/admin/rooms");
 }
 
 // Uploads --------------------------------------------------------------------
@@ -512,7 +512,7 @@ export async function resolveAccessRequest(roomId: string, requestId: string, ap
     await db.from("room_invites").upsert({ room_id: roomId, email }, { onConflict: "room_id,email", ignoreDuplicates: true });
   }
   revalidatePath(`/admin/rooms/${roomId}`);
-  revalidatePath("/admin");
+  revalidatePath("/admin/rooms");
 }
 
 /* Share links: open the room without an account ----------------------------- */

@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getStudioSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logout } from "@/app/login/actions";
-import { AdminSettingsLink, AdminTabBar, AdminTopNav, SidebarClients, SidebarNav, SidebarSettings } from "@/components/admin/AdminNav";
+import { AdminLeadsLink, AdminSettingsLink, AdminTabBar, AdminTopNav, SidebarClients, SidebarNav, SidebarSettings } from "@/components/admin/AdminNav";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
@@ -61,6 +61,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           </Link>
           <AdminTopNav unread={unread} />
           <div className="flex items-center">
+            <AdminLeadsLink />
             <AdminSettingsLink />
             <form action={logout}>
               <button

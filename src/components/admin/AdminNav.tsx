@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, Inbox, LayoutGrid, Plus, Settings, UsersRound } from "lucide-react";
+import { Bell, CalendarDays, Gauge, Inbox, LayoutGrid, Plus, Settings, UsersRound } from "lucide-react";
 
-const rooms = { href: "/admin", label: "Rooms", icon: LayoutGrid, match: (p: string) => p === "/admin" || (p.startsWith("/admin/rooms/") && p !== "/admin/rooms/new") };
+const today = { href: "/admin", label: "Command", icon: Gauge, match: (p: string) => p === "/admin" };
+const rooms = { href: "/admin/rooms", label: "Rooms", icon: LayoutGrid, match: (p: string) => p.startsWith("/admin/rooms") && p !== "/admin/rooms/new" };
 const calendar = { href: "/admin/calendar", label: "Calendar", icon: CalendarDays, match: (p: string) => p.startsWith("/admin/calendar") };
 const clients = { href: "/admin/clients", label: "Clients", icon: UsersRound, match: (p: string) => p.startsWith("/admin/clients") };
 const activity = { href: "/admin/activity", label: "Activity", icon: Bell, match: (p: string) => p.startsWith("/admin/activity") };
@@ -12,15 +13,15 @@ const leads = { href: "/admin/leads", label: "Leads", icon: Inbox, match: (p: st
 const settings = { href: "/admin/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/admin/settings") };
 
 /** Tablet top nav order. */
-const tabs = [rooms, calendar, clients, activity, leads, settings];
+const tabs = [today, rooms, calendar, clients, activity, leads, settings];
 
-/** Phones get five tabs like a native app. Settings lives in the header and
- *  New room is the + next to the Rooms title. */
-const phoneTabs = [rooms, calendar, activity, clients, leads];
+/** Phones get five tabs like a native app. Settings and Leads live in the
+ *  header and New room is the + next to the Rooms title. */
+const phoneTabs = [today, rooms, calendar, clients, activity];
 
 /** Desktop sidebar groups. */
 const sidebarGroups = [
-  { label: "Work", items: [rooms, calendar, clients] },
+  { label: "Work", items: [today, rooms, calendar, clients] },
   { label: "Inbox", items: [activity, leads] },
 ];
 
@@ -122,6 +123,23 @@ export function AdminSettingsLink() {
       }`}
     >
       <Settings className="size-[19px]" />
+    </Link>
+  );
+}
+
+/** Leads in the phone header (the tab bar is full), lit up while you are there. */
+export function AdminLeadsLink() {
+  const on = usePathname().startsWith("/admin/leads");
+  return (
+    <Link
+      href="/admin/leads"
+      aria-label="Leads"
+      aria-current={on ? "page" : undefined}
+      className={`inline-flex size-11 items-center justify-center rounded-full sm:hidden ${
+        on ? "bg-white/12 text-white" : "text-mist/70 hover:bg-white/8 hover:text-white"
+      }`}
+    >
+      <Inbox className="size-[19px]" />
     </Link>
   );
 }
