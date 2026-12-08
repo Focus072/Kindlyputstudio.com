@@ -16,7 +16,7 @@ export default async function NewRoomPage({ searchParams }: PageProps<"/admin/ro
   const clientName = typeof sp.client === "string" ? sp.client.slice(0, 60) : undefined;
   return (
     <main className="max-w-3xl">
-      <Link href="/admin" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-ink max-sm:-my-2.5 max-sm:py-2.5">
+      <Link href="/admin/rooms" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-ink max-sm:-my-2.5 max-sm:py-2.5">
         <ChevronLeft className="size-4" /> All rooms
       </Link>
       <h1 className="mt-1 font-display text-[2.375rem] uppercase leading-none text-ink sm:mt-2 sm:text-4xl sm:leading-normal">New room</h1>
