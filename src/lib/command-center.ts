@@ -77,6 +77,7 @@ export function studioToday(now = new Date()) {
 /** Null when the tables are not there yet (migration 0010 not applied). */
 export async function getCommandCenter(): Promise<CommandCenter | null> {
   const db = supabaseAdmin();
+  const today = studioToday();
   const [items, invoices, clients, team, metrics] = await Promise.all([
     db
       .from("cc_items")
@@ -86,7 +87,12 @@ export async function getCommandCenter(): Promise<CommandCenter | null> {
       .order("due_date", { ascending: true, nullsFirst: false })
       .order("updated_at", { ascending: false })
       .limit(500),
-    db.from("cc_invoices").select("id, client, label, amount, status, issued_on, due_date, paid_on, note, updated_at").neq("status", "void").limit(500),
+    // Only what the page uses: unpaid invoices, plus anything paid this month.
+    db
+      .from("cc_invoices")
+      .select("id, client, label, amount, status, issued_on, due_date, paid_on, note, updated_at")
+      .or(`status.in.(draft,sent,overdue),and(status.eq.paid,paid_on.gte.${today.slice(0, 7)}-01)`)
+      .limit(2000),
     db.from("cc_clients").select("client, health, summary, issues, next_steps, updated_at").eq("active", true).order("sort").order("client"),
     db.from("cc_team").select("name, role, state, status, updated_at").order("sort").order("name"),
     db.from("cc_metrics").select("key, label, value, note, updated_at").order("sort").order("key"),
@@ -109,7 +115,7 @@ export async function getCommandCenter(): Promise<CommandCenter | null> {
     team: (team.data ?? []) as CcTeam[],
     metrics: (metrics.data ?? []) as CcMetric[],
     lastUpdated,
-    today: studioToday(),
+    today,
     now: new Date().getTime(),
   };
 }

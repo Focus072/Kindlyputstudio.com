@@ -329,7 +329,8 @@ function ClientCard({ c, items, invoices }: { c: CcClient; items: CcItem[]; invo
   const needs = mine.filter((i) => i.section === "action").length;
   const heads = mine.filter((i) => i.section === "heads_up").length;
   const owed = invoices.filter((i) => sameClient(c.client, i.client) && (i.state === "sent" || i.state === "overdue"));
-  const late = owed.some((i) => i.state === "overdue");
+  const openSum = owed.reduce((n, i) => n + i.amount, 0);
+  const lateSum = owed.filter((i) => i.state === "overdue").reduce((n, i) => n + i.amount, 0);
   return (
     <article className="flex flex-col rounded-[18px] bg-white p-4 ring-1 ring-slate-200/80 sm:p-5">
       <div className="flex items-start justify-between gap-3">
@@ -343,7 +344,8 @@ function ClientCard({ c, items, invoices }: { c: CcClient; items: CcItem[]; invo
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] font-semibold">
           {needs > 0 && <span className="text-clay">{needs} need{needs === 1 ? "s" : ""} you</span>}
           {heads > 0 && <span className="text-ochre">{heads} heads up</span>}
-          {owed.length > 0 && <span className={late ? "text-clay" : "text-slate-500"}>{money(owed.reduce((n, i) => n + i.amount, 0))} {late ? "overdue" : "open"}</span>}
+          {lateSum > 0 && <span className="text-clay">{money(lateSum)} overdue</span>}
+          {openSum > lateSum && <span className="text-slate-500">{money(openSum - lateSum)} {lateSum ? "not yet due" : "open"}</span>}
         </p>
       )}
       {c.summary && <p className="mt-2 text-sm leading-snug text-slate-600">{c.summary}</p>}
